@@ -69,7 +69,12 @@
       }
 
       function build() {
-        const count = window.innerWidth < 700 ? 45 : 90;
+        // Density-based, not a flat count — so an unusually tall viewport
+        // (e.g. a full-page screenshot tool temporarily expanding the
+        // window to the full document height) still gets a proportionate
+        // number of particles instead of spreading a fixed count too thin.
+        const cssArea = (W / dpr) * (H / dpr);
+        const count = Math.max(35, Math.min(120, Math.round(cssArea / 9000)));
         nodes = Array.from({ length: count }, () => ({
           x: Math.random() * W,
           y: Math.random() * H,

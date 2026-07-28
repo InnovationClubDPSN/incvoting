@@ -6,6 +6,360 @@
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const hasFinePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
+  // ---- premium interactive neural-network hero background ----
+  // Self-contained: reads its palette from the site's CSS custom properties
+  // (--purple / --purple-soft / --pink) so it always matches the theme.
+  function initHeroNetwork(canvas, { prefersReducedMotion, hasFinePointer }) {
+    const ctx = canvas.getContext('2d');
+
+    // -- palette, pulled from the site's own design tokens --
+    function cssVar(name, fallback) {
+      const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return v || fallback;
+    }
+    function hexToRgb(hex) {
+      const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      return m
+        ? { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) }
+        : { r: 138, g: 114, b: 255 };
+    }
+    const purple = hexToRgb(cssVar('--purple', '#6845f6'));
+    const purpleSoft = hexToRgb(cssVar('--purple-soft', '#8a72ff'));
+    const pink = hexToRgb(cssVar('--pink', '#ff2471'));
+    const rgba = (c, a) => `rgba(${c.r},${c.g},${c.b},${a})`;
+
+    // -- device tier: particle count + connection threshold --
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let w = 0, h = 0;
+    let particleCount = 0;
+    let connectThreshold = 140;
+
+    function tierFor(width) {
+      if (width < 640) return { count: 40, threshold: 100 };
+      if (width < 1024) return { count: 60, threshold: 120 };
+      return { count: 108, threshold: 140 };
+    }
+
+    let particles = [];
+    let ripples = [];
+    let sparks = [];
+
+    // fieldAngle drifts imperceptibly over minutes so the whole field never
+    // looks like it's settled into a repeating loop
+    let fieldAngle = Math.random() * Math.PI * 2;
+
+    const mouse = { x: -9999, y: -9999, active: false, speed: 0, lastX: 0, lastY: 0, lastT: 0 };
+    let lastRippleAt = 0;
+
+    // nebula blobs: a handful of enormous, very-low-opacity radial glows
+    // that drift over several minutes — background depth, never foreground.
+    const NEBULA_COLORS = [purple, pink, purpleSoft];
+    const nebulaBlobs = Array.from({ length: 4 }, (_, i) => ({
+      baseX: Math.random(),
+      baseY: Math.random(),
+      ampX: 0.12 + Math.random() * 0.1,
+      ampY: 0.12 + Math.random() * 0.1,
+      period: 180000 + Math.random() * 120000, // 3–5 min
+      phase: Math.random() * Math.PI * 2,
+      radius: 500 + Math.random() * 400,
+      color: NEBULA_COLORS[i % NEBULA_COLORS.length],
+    }));
+
+    // -- adaptive performance: quietly drop effects if FPS sags --
+    let frameTimes = [];
+    let degraded = false;
+
+    function makeParticles() {
+      const tier = tierFor(window.innerWidth);
+      particleCount = tier.count;
+      connectThreshold = tier.threshold;
+      particles = Array.from({ length: particleCount }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.7,
+        vy: (Math.random() - 0.5) * 0.7,
+        r: 1 + Math.random() * 2,
+        glowMul: 4 + Math.random() * 2,
+        baseOpacity: 0.45 + Math.random() * 0.3,
+        phase: Math.random() * Math.PI * 2,
+        pulseSpeed: (Math.PI * 2) / (3000 + Math.random() * 3000), // 3–6s cycle
+      }));
+    }
+
+    function resize() {
+      w = canvas.width = Math.floor(window.innerWidth * dpr);
+      h = canvas.height = Math.floor(window.innerHeight * dpr);
+      canvas.style.width = window.innerWidth + 'px';
+      canvas.style.height = window.innerHeight + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      makeParticles();
+    }
+
+    function spawnRipple(x, y) {
+      ripples.push({ x, y, start: performance.now(), duration: 700, maxRadius: 150 });
+    }
+
+    function spawnSpark() {
+      if (particles.length === 0) return;
+      const p = particles[Math.floor(Math.random() * particles.length)];
+      sparks.push({
+        x: p.x,
+        y: p.y,
+        vy: -0.15 - Math.random() * 0.15,
+        start: performance.now(),
+        duration: 900 + Math.random() * 300,
+      });
+    }
+
+    function updateParticles(dtScale) {
+      // imperceptible whole-field drift so motion never quite repeats
+      fieldAngle += 0.00002 * dtScale;
+
+      particles.forEach((p, i) => {
+        // gentle ambient nudge, different per-particle so it reads as
+        // organic rather than a uniform rotation
+        const nudge = Math.sin(fieldAngle + i) * 0.0015;
+        p.vx += nudge * dtScale;
+        p.vy += Math.cos(fieldAngle + i) * 0.0015 * dtScale;
+
+        // mouse repulsion — soft falloff, no snapping
+        if (mouse.active && hasFinePointer) {
+          const dx = p.x - mouse.x, dy = p.y - mouse.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 170 && dist > 0.01) {
+            const force = (1 - dist / 170) * 0.03;
+            p.vx += (dx / dist) * force * dtScale;
+            p.vy += (dy / dist) * force * dtScale;
+          }
+        }
+
+        // gentle speed cap so repulsion/nudges never accelerate forever
+        const speed = Math.hypot(p.vx, p.vy);
+        const maxSpeed = 0.45;
+        if (speed > maxSpeed) {
+          p.vx = (p.vx / speed) * maxSpeed;
+          p.vy = (p.vy / speed) * maxSpeed;
+        }
+
+        p.x += p.vx * dtScale;
+        p.y += p.vy * dtScale;
+
+        // gentle bounce, not a teleport
+        if (p.x < 0) { p.x = 0; p.vx *= -1; }
+        else if (p.x > w) { p.x = w; p.vx *= -1; }
+        if (p.y < 0) { p.y = 0; p.vy *= -1; }
+        else if (p.y > h) { p.y = h; p.vy *= -1; }
+      });
+    }
+
+    function drawNebula(now) {
+      if (degraded) return;
+      nebulaBlobs.forEach(b => {
+        const t = (now / b.period) * Math.PI * 2 + b.phase;
+        const x = (b.baseX + Math.sin(t) * b.ampX) * w;
+        const y = (b.baseY + Math.cos(t * 0.8) * b.ampY) * h;
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, b.radius);
+        grad.addColorStop(0, rgba(b.color, 0.10));
+        grad.addColorStop(1, rgba(b.color, 0));
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      });
+    }
+
+    function drawConnections() {
+      const threshold = connectThreshold;
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const a = particles[i], b = particles[j];
+          const dx = a.x - b.x, dy = a.y - b.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq > threshold * threshold) continue;
+          const dist = Math.sqrt(distSq);
+          const alpha = Math.max(0, (1 - dist / threshold) * 0.3);
+          if (alpha <= 0.004) continue;
+          const grad = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+          grad.addColorStop(0, rgba(purpleSoft, alpha));
+          grad.addColorStop(1, rgba(pink, alpha));
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    function drawMouseConnections() {
+      if (!mouse.active || !hasFinePointer) return;
+      const radius = 170;
+      particles.forEach(p => {
+        const dx = p.x - mouse.x, dy = p.y - mouse.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= radius) return;
+        const alpha = (1 - dist / radius) * 0.35;
+        const grad = ctx.createLinearGradient(mouse.x, mouse.y, p.x, p.y);
+        grad.addColorStop(0, rgba(purpleSoft, alpha));
+        grad.addColorStop(1, rgba(pink, alpha * 0.6));
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(mouse.x, mouse.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      });
+
+      // soft glow around the cursor — brighter while moving, near-invisible still
+      const glowAlpha = 0.02 + Math.min(mouse.speed, 1) * 0.1;
+      const glowRadius = 120 + Math.min(mouse.speed, 1) * 60;
+      const grad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, glowRadius);
+      grad.addColorStop(0, rgba(purpleSoft, glowAlpha));
+      grad.addColorStop(1, rgba(purpleSoft, 0));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    function drawRipples(now) {
+      ripples = ripples.filter(r => now - r.start < r.duration);
+      ripples.forEach(r => {
+        const t = (now - r.start) / r.duration;
+        const eased = 1 - Math.pow(1 - t, 3); // ease-out
+        const radius = eased * r.maxRadius;
+        const alpha = 0.25 * (1 - t);
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = rgba(purpleSoft, alpha);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+    }
+
+    function drawSparks(now) {
+      sparks = sparks.filter(s => now - s.start < s.duration);
+      sparks.forEach(s => {
+        const t = (now - s.start) / s.duration;
+        const y = s.y + s.vy * (now - s.start);
+        const alpha = 0.5 * (1 - t);
+        ctx.beginPath();
+        ctx.arc(s.x, y, 0.8, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(purpleSoft, alpha);
+        ctx.fill();
+      });
+    }
+
+    function drawParticles(now) {
+      particles.forEach(p => {
+        const pulse = 1 + Math.sin(now * p.pulseSpeed + p.phase) * 0.15;
+        const opacity = Math.min(1, p.baseOpacity * pulse);
+
+        // soft purple glow
+        if (!degraded) {
+          const glowR = p.r * p.glowMul;
+          const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, glowR);
+          grad.addColorStop(0, rgba(purple, opacity * 0.35));
+          grad.addColorStop(1, rgba(purple, 0));
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, glowR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // tiny white center
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${opacity})`;
+        ctx.fill();
+      });
+    }
+
+    let lastFrame = performance.now();
+    let lastSparkAt = 0;
+
+    function animate(now) {
+      const dt = now - lastFrame;
+      lastFrame = now;
+      const dtScale = Math.min(dt / 16.67, 3); // frame-rate independent, clamped
+
+      // rolling FPS check — quietly drop the priciest effects if it sags
+      frameTimes.push(dt);
+      if (frameTimes.length > 60) frameTimes.shift();
+      if (frameTimes.length === 60) {
+        const avg = frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
+        degraded = avg > 1000 / 30; // sustained sub-30fps
+      }
+
+      ctx.clearRect(0, 0, w, h);
+      drawNebula(now);
+      updateParticles(dtScale);
+      drawConnections();
+      drawMouseConnections();
+      drawRipples(now);
+      if (!degraded) {
+        drawSparks(now);
+        if (now - lastSparkAt > 2500 + Math.random() * 2500) {
+          lastSparkAt = now;
+          spawnSpark();
+        }
+      }
+      drawParticles(now);
+
+      requestAnimationFrame(animate);
+    }
+
+    function drawStaticFrame() {
+      // reduced-motion: one calm, still constellation — no movement,
+      // no ripples, no sparks, still pretty.
+      ctx.clearRect(0, 0, w, h);
+      drawNebula(0);
+      drawConnections();
+      drawParticles(0);
+    }
+
+    function onMouseMove(ev) {
+      const now = performance.now();
+      const dtMs = now - (mouse.lastT || now);
+      const dx = ev.clientX - (mouse.lastX || ev.clientX);
+      const dy = ev.clientY - (mouse.lastY || ev.clientY);
+      const dist = Math.hypot(dx, dy);
+      mouse.speed = dtMs > 0 ? Math.min(dist / dtMs, 2) : 0;
+      mouse.x = ev.clientX;
+      mouse.y = ev.clientY;
+      mouse.active = true;
+      mouse.lastX = ev.clientX;
+      mouse.lastY = ev.clientY;
+      mouse.lastT = now;
+
+      if (mouse.speed > 0.6 && now - lastRippleAt > 220) {
+        lastRippleAt = now;
+        spawnRipple(mouse.x, mouse.y);
+      }
+    }
+
+    resize();
+
+    if (prefersReducedMotion) {
+      drawStaticFrame();
+      window.addEventListener('resize', () => { resize(); drawStaticFrame(); });
+      return;
+    }
+
+    if (hasFinePointer) {
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('mouseleave', () => { mouse.active = false; });
+    }
+
+    if ('ResizeObserver' in window) {
+      const ro = new ResizeObserver(() => resize());
+      ro.observe(document.body);
+    } else {
+      window.addEventListener('resize', resize);
+    }
+
+    requestAnimationFrame(animate);
+  }
+
   function setupAmbientAnimations() {
     // -- custom cursor: dot snaps to mouse, ring lerps behind it --
     if (!prefersReducedMotion && hasFinePointer) {
@@ -39,64 +393,10 @@
       }
     }
 
-    // -- canvas: drifting particle network, echoes the club's neon palette --
+    // -- canvas: premium interactive neural-network hero background --
     const canvas = document.getElementById('bg-canvas');
-    if (canvas && !prefersReducedMotion) {
-      const ctx = canvas.getContext('2d');
-      let w, h, particles;
-      const COLORS = ['rgba(104,69,246,0.6)', 'rgba(255,36,113,0.6)'];
-
-      function resize() {
-        w = canvas.width = window.innerWidth;
-        h = canvas.height = window.innerHeight;
-      }
-
-      function makeParticles() {
-        const count = Math.min(60, Math.floor((w * h) / 22000));
-        particles = Array.from({ length: count }, () => ({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          vx: (Math.random() - 0.5) * 0.3,
-          vy: (Math.random() - 0.5) * 0.3,
-          r: Math.random() * 1.6 + 0.6,
-          c: COLORS[Math.random() < 0.5 ? 0 : 1],
-        }));
-      }
-
-      function step() {
-        ctx.clearRect(0, 0, w, h);
-        particles.forEach(p => {
-          p.x += p.vx;
-          p.y += p.vy;
-          if (p.x < 0 || p.x > w) p.vx *= -1;
-          if (p.y < 0 || p.y > h) p.vy *= -1;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = p.c;
-          ctx.fill();
-        });
-        for (let i = 0; i < particles.length; i++) {
-          for (let j = i + 1; j < particles.length; j++) {
-            const a = particles[i], b = particles[j];
-            const dx = a.x - b.x, dy = a.y - b.y;
-            const dist = Math.hypot(dx, dy);
-            if (dist < 110) {
-              ctx.beginPath();
-              ctx.strokeStyle = `rgba(138,114,255,${0.12 * (1 - dist / 110)})`;
-              ctx.lineWidth = 1;
-              ctx.moveTo(a.x, a.y);
-              ctx.lineTo(b.x, b.y);
-              ctx.stroke();
-            }
-          }
-        }
-        requestAnimationFrame(step);
-      }
-
-      resize();
-      makeParticles();
-      window.addEventListener('resize', () => { resize(); makeParticles(); });
-      requestAnimationFrame(step);
+    if (canvas) {
+      initHeroNetwork(canvas, { prefersReducedMotion, hasFinePointer });
     }
 
     // -- reveal-on-load: masthead, prompt, card, footer fade+rise in sequence --

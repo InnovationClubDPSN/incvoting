@@ -38,19 +38,25 @@ voting.
    Give it any name, no roles needed.
 3. Open the service account → **Keys → Add key → Create new key → JSON**.
    This downloads a `.json` file — keep it private.
-4. Open your spreadsheet
-   ([the one you shared](https://docs.google.com/spreadsheets/d/1qMUQ1Uosv3s-oe__Iu1MFR6ew7K0HB-1k-yRd4owr2g/edit))
-   and **Share** it with the service account's email address
-   (looks like `something@your-project.iam.gserviceaccount.com`, found in
-   the JSON as `client_email`) — give it **Editor** access, since the app
-   also needs to write the `Main` tab.
-5. Make sure the sheet tab with student data is named exactly **`Members`**
-   with a header row containing: `name`, `class`, `section`,
-   `admission number`, `registration number`, `email`, `attendance`,
-   `levels` (any capitalisation/order is fine — headers are matched
-   case-insensitively). **`admission number` must be filled in for every
-   member** — it's the column the `Main` sheet's duplicate-vote check and
-   identity column are keyed on, even for members who log in via their
+4. This app now uses **two spreadsheets**:
+   - The **Members roster** — [the sheet with member data](https://docs.google.com/spreadsheets/d/1MExQ09sgUynZR36hQBeJuqSkPoDc4iR4iOkRASbLfZo/edit)
+     — must have a tab named exactly **`Members`**.
+   - The **Poll results** —
+     [the sheet votes get written to](https://docs.google.com/spreadsheets/d/1qMUQ1Uosv3s-oe__Iu1MFR6ew7K0HB-1k-yRd4owr2g/edit)
+     — the `Main` tab is created here automatically the first time anyone votes.
+
+   These can be the same spreadsheet or two different ones, as they are
+   here. **Share both spreadsheets** with the service account's email
+   address (looks like `something@your-project.iam.gserviceaccount.com`,
+   found in the JSON as `client_email`) — give it **Editor** access on the
+   poll spreadsheet (it needs to write the `Main` tab), Viewer is enough
+   for the Members spreadsheet.
+5. Make sure the `Members` tab's header row contains: `name`, `class`,
+   `section`, `admission number`, `registration number`, `email`,
+   `attendance`, `levels` (any capitalisation/order is fine — headers are
+   matched case-insensitively). **`admission number` must be filled in for
+   every member** — it's the column the `Main` sheet's duplicate-vote check
+   and identity column are keyed on, even for members who log in via their
    registration number or email instead.
 
 ### 2. Encode the key for an environment variable
@@ -69,8 +75,10 @@ base64 -i service-account.json | tr -d '\n'
    `vercel` from this folder).
 2. In **Project → Settings → Environment Variables**, add:
    - `GOOGLE_SERVICE_ACCOUNT_KEY_BASE64` — the base64 string from step 2
+   - `GOOGLE_MEMBERS_SHEET_ID` — `1MExQ09sgUynZR36hQBeJuqSkPoDc4iR4iOkRASbLfZo`
+     (the Members roster spreadsheet's ID)
    - `GOOGLE_SHEET_ID` — `1qMUQ1Uosv3s-oe__Iu1MFR6ew7K0HB-1k-yRd4owr2g`
-     (the ID from your sheet's URL)
+     (the poll results spreadsheet's ID)
 3. Deploy. No build step is needed — the frontend is static and everything
    under `/api` deploys automatically as serverless functions.
 

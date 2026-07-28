@@ -52,11 +52,11 @@ html, body {
 .bg-glow {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 1;
   background:
     radial-gradient(560px 420px at 50% -10%, var(--purple-glow), transparent 65%),
     radial-gradient(480px 360px at 85% 90%, var(--pink-glow), transparent 60%);
-  opacity: .55;
+  opacity: .9;
   pointer-events: none;
 }
 
@@ -65,7 +65,7 @@ html, body {
 #bg-canvas {
   position: fixed;
   inset: 0;
-  z-index: -2;
+  z-index: 0;
   width: 100%;
   height: 100%;
   opacity: 1;
@@ -190,6 +190,9 @@ body.has-custom-cursor .candidate {
 }
 
 .wrap {
+  position: relative;
+  z-index: 2;
+
   max-width: 560px;
   margin: 0 auto;
   padding: clamp(28px, 6vw, 64px) 20px 40px;
@@ -258,11 +261,18 @@ body.has-custom-cursor .candidate {
 /* ---------- card ---------- */
 
 .card {
-  background: var(--card);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  padding: clamp(20px, 5vw, 32px);
-  box-shadow: 0 0 0 1px rgba(255,255,255,.02), 0 30px 60px -30px var(--purple-glow);
+    background: rgba(11, 11, 19, 0.72);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: clamp(20px, 5vw, 32px);
+
+    box-shadow:
+        0 0 0 1px rgba(255,255,255,.05),
+        0 0 60px rgba(104,69,246,.45),
+        0 40px 90px rgba(0,0,0,.45);
 }
 
 .state__tag {

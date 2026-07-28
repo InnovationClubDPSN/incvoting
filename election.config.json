@@ -1,0 +1,17 @@
+{
+  "title": "Innovation Club Elections",
+  "session": "Session 2026",
+  "open": false,
+  "positions": [
+    {
+      "id": "president",
+      "title": "Club President",
+      "candidates": ["Candidate A", "Candidate B"]
+    },
+    {
+      "id": "vice_president",
+      "title": "Vice President",
+      "candidates": ["Candidate C", "Candidate D"]
+    }
+  ]
+}

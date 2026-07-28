@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vote — Innovation Club, DPS Newtown</title>
+<meta name="description" content="Official voting portal for the Innovation Club, DPS Newtown." />
+<meta name="robots" content="noindex" />
+<link rel="icon" type="image/png" href="/logo.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+
+<canvas id="bg-canvas" aria-hidden="true"></canvas>
+<div class="bg-glow" aria-hidden="true"></div>
+
+<div class="cursor-dot" id="cursor-dot" aria-hidden="true"></div>
+<div class="cursor-ring" id="cursor-ring" aria-hidden="true"></div>
+
+<main class="wrap" id="wrap">
+
+  <header class="masthead reveal">
+    <img class="masthead__logo" src="/logo.png" alt="Innovation Club, DPS Newtown logo" width="64" height="64" />
+    <div class="masthead__text">
+      <p class="masthead__eyebrow">Innovation Club — DPS Newtown</p>
+      <h1 class="masthead__title">Vote</h1>
+    </div>
+  </header>
+
+  <p class="prompt reveal" id="prompt-line" aria-live="polite">
+    <span class="prompt__glyph">$</span>
+    <span id="prompt-text">connecting to members list</span><span class="cursor">▍</span>
+  </p>
+
+  <section class="card reveal tilt" id="card" aria-live="polite">
+    <div class="card__glow" id="card-glow" aria-hidden="true"></div>
+
+    <!-- LOADING -->
+    <div class="state" id="state-loading">
+      <p class="state__body">Checking your link…</p>
+    </div>
+
+    <!-- INVALID LINK (no ?id= present) -->
+    <div class="state" id="state-invalid" hidden>
+      <p class="state__tag state__tag--warn">Link error</p>
+      <h2 class="state__title">This link is missing your voter ID</h2>
+      <p class="state__body">
+        Open the personalised voting link that was sent to your school email —
+        it should end with <code>?id=</code> followed by your registration number.
+        A generic link like this one can't identify you.
+      </p>
+    </div>
+
+    <!-- ELECTION CLOSED -->
+    <div class="state" id="state-closed" hidden>
+      <p class="state__tag">Status</p>
+      <h2 class="state__title">Voting isn't open right now</h2>
+      <p class="state__body" id="closed-message">
+        Check back once the current session opens, or ask an admin if you think this is a mistake.
+      </p>
+    </div>
+
+    <!-- MEMBER NOT FOUND -->
+    <div class="state" id="state-notfound" hidden>
+      <p class="state__tag state__tag--warn">Not recognised</p>
+      <h2 class="state__title">We couldn't match your ID to a member</h2>
+      <p class="state__body">
+        Your ID wasn't found on the members list. Double-check the link, or contact
+        an Innovation Club admin to confirm your registration.
+      </p>
+    </div>
+
+    <!-- ALREADY VOTED -->
+    <div class="state" id="state-alreadyvoted" hidden>
+      <p class="state__tag state__tag--ok">Recorded</p>
+      <h2 class="state__title">You've already voted, <span id="alreadyvoted-name"></span></h2>
+      <p class="state__body">Only one ballot is accepted per member. Thanks for taking part.</p>
+    </div>
+
+    <!-- GENERIC ERROR -->
+    <div class="state" id="state-error" hidden>
+      <p class="state__tag state__tag--warn">Something went wrong</p>
+      <h2 class="state__title">Couldn't load the ballot</h2>
+      <p class="state__body" id="error-message">Please refresh the page. If this keeps happening, contact an admin.</p>
+    </div>
+
+    <!-- SUCCESS -->
+    <div class="state" id="state-success" hidden>
+      <p class="state__tag state__tag--ok">Ballot recorded</p>
+      <h2 class="state__title">Thanks for voting, <span id="success-name"></span></h2>
+      <p class="state__body">Your response has been logged. You can close this page now.</p>
+    </div>
+
+    <!-- BALLOT FORM -->
+    <form class="state" id="state-ballot" hidden>
+      <div class="voter">
+        <span class="voter__label">Voting as</span>
+        <span class="voter__name" id="voter-name"></span>
+        <span class="voter__meta" id="voter-meta"></span>
+      </div>
+
+      <div id="positions"></div>
+
+      <button type="submit" class="submit-btn" id="submit-btn">
+        <span>[ submit ballot ]</span>
+      </button>
+      <p class="form-error" id="form-error" hidden></p>
+    </form>
+
+  </section>
+
+  <footer class="footer reveal">
+    Innovation Club · DPS Newtown — one vote per member, verified against the official members list.
+  </footer>
+
+</main>
+
+<script src="/script.js"></script>
+</body>
+</html>

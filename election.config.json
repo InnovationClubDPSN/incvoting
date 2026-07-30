@@ -4,14 +4,17 @@
   "open": true,
   "positions": [
     {
-      "id": "president",
-      "title": "Club President",
-      "candidates": ["Candidate A", "Candidate B"]
-    },
-    {
-      "id": "vice_president",
-      "title": "Vice President",
-      "candidates": ["Candidate C", "Candidate D"]
+      "id": "domain",
+      "title": "Select your domain",
+      "candidates": [
+        "3D Design",
+        "App development",
+        "Innovation",
+        "Programming",
+        "Robotics",
+        "Video editing"
+      ],
+      "allowMultiple": false
     }
   ]
 }

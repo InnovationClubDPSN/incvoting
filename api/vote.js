@@ -82,15 +82,35 @@ module.exports = async (req, res) => {
     return;
   }
 
-  // Validate every position is answered with an allowed candidate.
+  // Validate every position is answered with allowed candidate(s).
   for (const position of election.positions) {
     const picked = choices[position.id];
-    if (!picked || !position.candidates.includes(picked)) {
-      res.status(400).json({
-        status: 'invalid_ballot',
-        message: `Missing or invalid choice for "${position.title}".`,
-      });
-      return;
+    if (position.allowMultiple) {
+      if (!Array.isArray(picked) || picked.length === 0) {
+        res.status(400).json({
+          status: 'invalid_ballot',
+          message: `Missing or invalid choice for "${position.title}".`,
+        });
+        return;
+      }
+      // every selected candidate must be a valid option
+      for (const name of picked) {
+        if (!position.candidates.includes(name)) {
+          res.status(400).json({
+            status: 'invalid_ballot',
+            message: `Invalid candidate selected for "${position.title}".`,
+          });
+          return;
+        }
+      }
+    } else {
+      if (!picked || !position.candidates.includes(picked)) {
+        res.status(400).json({
+          status: 'invalid_ballot',
+          message: `Missing or invalid choice for "${position.title}".`,
+        });
+        return;
+      }
     }
   }
 

@@ -316,24 +316,46 @@
       wrap.appendChild(eyebrow);
 
       const group = document.createElement('div');
-      group.setAttribute('role', 'radiogroup');
-      group.setAttribute('aria-label', position.title);
+      const isMulti = !!position.allowMultiple;
+      if (isMulti) {
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', position.title);
+      } else {
+        group.setAttribute('role', 'radiogroup');
+        group.setAttribute('aria-label', position.title);
+      }
 
       position.candidates.forEach(name => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'candidate';
-        btn.setAttribute('role', 'radio');
         btn.setAttribute('aria-checked', 'false');
+        if (isMulti) btn.setAttribute('role', 'checkbox');
+        else btn.setAttribute('role', 'radio');
         btn.innerHTML = `<span class="candidate__box">[ ]</span><span>${escapeHtml(name)}</span>`;
         btn.addEventListener('click', () => {
-          selections[position.id] = name;
-          group.querySelectorAll('.candidate').forEach(c => {
-            c.setAttribute('aria-checked', 'false');
-            c.querySelector('.candidate__box').textContent = '[ ]';
-          });
-          btn.setAttribute('aria-checked', 'true');
-          btn.querySelector('.candidate__box').textContent = '[x]';
+          if (isMulti) {
+            const arr = selections[position.id] || [];
+            const i = arr.indexOf(name);
+            if (i === -1) {
+              arr.push(name);
+              btn.setAttribute('aria-checked', 'true');
+              btn.querySelector('.candidate__box').textContent = '[x]';
+            } else {
+              arr.splice(i, 1);
+              btn.setAttribute('aria-checked', 'false');
+              btn.querySelector('.candidate__box').textContent = '[ ]';
+            }
+            selections[position.id] = arr;
+          } else {
+            selections[position.id] = name;
+            group.querySelectorAll('.candidate').forEach(c => {
+              c.setAttribute('aria-checked', 'false');
+              c.querySelector('.candidate__box').textContent = '[ ]';
+            });
+            btn.setAttribute('aria-checked', 'true');
+            btn.querySelector('.candidate__box').textContent = '[x]';
+          }
         });
         group.appendChild(btn);
       });
@@ -348,7 +370,13 @@
     form.onsubmit = async ev => {
       ev.preventDefault();
 
-      const missing = election.positions.filter(p => !selections[p.id]);
+      const missing = election.positions.filter(p => {
+        if (p.allowMultiple) {
+          const val = selections[p.id];
+          return !val || (Array.isArray(val) ? val.length === 0 : true);
+        }
+        return !selections[p.id];
+      });
       const formError = el('#form-error');
       if (missing.length > 0) {
         formError.hidden = false;

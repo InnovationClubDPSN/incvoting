@@ -1,2 +1,4 @@
 .env
-gsajson.json
+gsajson.*
+.gitignore
+.env.local

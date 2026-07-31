@@ -1,12 +1,25 @@
 {
   "name": "innovation-club-voting",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Voting-only portal for the Innovation Club, DPS Newtown.",
+  "description": "Voting-only portal for the Innovation Club, DPS Newtown — Next.js edition.",
   "engines": {
     "node": ">=18"
   },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
   "dependencies": {
-    "google-auth-library": "^9.14.1"
+    "google-auth-library": "^9.14.1",
+    "next": "^14.2.5",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0",
+    "eslint-config-next": "^14.2.5"
   }
 }

@@ -5,36 +5,35 @@
 // member's identity straight from the Members sheet (via the service
 // account) instead of trusting a freeform, editable form field.
 
-const { findMember, hasVoted } = require('../lib/sheets');
-const { rateLimited } = require('../lib/rateLimit');
-const election = require('../election.config.json');
+import { findMember, hasVoted } from '../../../lib/sheets';
+import { rateLimited } from '../../../lib/rateLimit';
+import election from '../../../election.config.json';
 
 // Generous enough for a member re-checking their link a few times, tight
 // enough to blunt someone scripting through the members list guessing IDs.
 const LIMIT = { limit: 20, windowMs: 60 * 1000 };
 
-module.exports = async (req, res) => {
-  if (req.method !== 'GET') {
-    res.status(405).json({ error: 'Method not allowed' });
-    return;
-  }
+// Never cache — every call must re-check live sheet state (open/closed,
+// already-voted, roster changes).
+export const dynamic = 'force-dynamic';
 
-  if (rateLimited(req, res, 'verify', LIMIT)) return;
+export async function GET(request) {
+  const blocked = rateLimited(request, 'verify', LIMIT);
+  if (blocked) return blocked;
 
-  const id = (req.query.id || '').toString().trim();
+  const { searchParams } = new URL(request.url);
+  const id = (searchParams.get('id') || '').toString().trim();
 
   if (!election.open) {
-    res.status(200).json({
+    return Response.json({
       status: 'closed',
       title: election.title,
       session: election.session,
     });
-    return;
   }
 
   if (!id) {
-    res.status(400).json({ status: 'invalid_link' });
-    return;
+    return Response.json({ status: 'invalid_link' }, { status: 400 });
   }
 
   let member;
@@ -42,13 +41,14 @@ module.exports = async (req, res) => {
     member = await findMember(id);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ status: 'error', message: 'Could not reach the members list.' });
-    return;
+    return Response.json(
+      { status: 'error', message: 'Could not reach the members list.' },
+      { status: 500 }
+    );
   }
 
   if (!member) {
-    res.status(404).json({ status: 'not_found' });
-    return;
+    return Response.json({ status: 'not_found' }, { status: 404 });
   }
 
   let voted = false;
@@ -66,14 +66,13 @@ module.exports = async (req, res) => {
   }
 
   if (voted) {
-    res.status(200).json({
+    return Response.json({
       status: 'already_voted',
       member: { name: member.name, class: member.class, section: member.section },
     });
-    return;
   }
 
-  res.status(200).json({
+  return Response.json({
     status: 'ok',
     member: { name: member.name, class: member.class, section: member.section },
     election: {
@@ -89,4 +88,4 @@ module.exports = async (req, res) => {
       })),
     },
   });
-};
+}

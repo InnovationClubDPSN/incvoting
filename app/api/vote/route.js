@@ -4,9 +4,9 @@
 // Every check here happens server-side against the Members sheet and the
 // live election config — the client payload is never trusted on its own.
 
-const { findMember, hasVoted, recordVote, ensureVotingTabs } = require('../lib/sheets');
-const { rateLimited } = require('../lib/rateLimit');
-const election = require('../election.config.json');
+import { findMember, hasVoted, recordVote, ensureVotingTabs } from '../../../lib/sheets';
+import { rateLimited } from '../../../lib/rateLimit';
+import election from '../../../election.config.json';
 
 // A real voter submits successfully once; this only needs to cover a
 // handful of retries after a network blip or validation error, not
@@ -21,26 +21,21 @@ function sanitizeWriteIn(value) {
   return value.toString().replace(/\s+/g, ' ').trim().slice(0, MAX_WRITE_IN_LEN);
 }
 
-module.exports = async (req, res) => {
-  if (req.method !== 'POST') {
-    res.status(405).json({ error: 'Method not allowed' });
-    return;
-  }
+export const dynamic = 'force-dynamic';
 
-  if (rateLimited(req, res, 'vote', LIMIT)) return;
+export async function POST(request) {
+  const blocked = rateLimited(request, 'vote', LIMIT);
+  if (blocked) return blocked;
 
   if (!election.open) {
-    res.status(403).json({ status: 'closed' });
-    return;
+    return Response.json({ status: 'closed' }, { status: 403 });
   }
 
-  let body = req.body;
-  if (typeof body === 'string') {
-    try {
-      body = JSON.parse(body);
-    } catch {
-      body = {};
-    }
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    body = {};
   }
   body = body || {};
 
@@ -48,8 +43,7 @@ module.exports = async (req, res) => {
   const choices = body.choices || {};
 
   if (!id) {
-    res.status(400).json({ status: 'invalid_link' });
-    return;
+    return Response.json({ status: 'invalid_link' }, { status: 400 });
   }
 
   let member;
@@ -57,13 +51,14 @@ module.exports = async (req, res) => {
     member = await findMember(id);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ status: 'error', message: 'Could not reach the members list.' });
-    return;
+    return Response.json(
+      { status: 'error', message: 'Could not reach the members list.' },
+      { status: 500 }
+    );
   }
 
   if (!member) {
-    res.status(404).json({ status: 'not_found' });
-    return;
+    return Response.json({ status: 'not_found' }, { status: 404 });
   }
 
   if (!member.admissionNumber) {
@@ -72,22 +67,25 @@ module.exports = async (req, res) => {
     // one can't be safely deduplicated or recorded — surface this as a
     // data problem rather than silently risking a double vote.
     console.error(`Member matched by "${id}" has no admission number on file.`);
-    res.status(500).json({
-      status: 'error',
-      message: 'Your member record is missing an admission number. Please contact an admin.',
-    });
-    return;
+    return Response.json(
+      {
+        status: 'error',
+        message: 'Your member record is missing an admission number. Please contact an admin.',
+      },
+      { status: 500 }
+    );
   }
 
   try {
     if (await hasVoted(member.admissionNumber)) {
-      res.status(409).json({ status: 'already_voted' });
-      return;
+      return Response.json({ status: 'already_voted' }, { status: 409 });
     }
   } catch (err) {
     console.error(err);
-    res.status(500).json({ status: 'error', message: 'Could not verify voting status.' });
-    return;
+    return Response.json(
+      { status: 'error', message: 'Could not verify voting status.' },
+      { status: 500 }
+    );
   }
 
   // Validate every position is answered with an allowed candidate, or (if
@@ -106,22 +104,26 @@ module.exports = async (req, res) => {
 
     if (position.allowMultiple) {
       if (!Array.isArray(picked) || picked.length === 0 || !picked.every(isValidPick)) {
-        res.status(400).json({
-          status: 'invalid_ballot',
-          message: `Missing or invalid choice for "${position.title}".`,
-        });
-        return;
+        return Response.json(
+          {
+            status: 'invalid_ballot',
+            message: `Missing or invalid choice for "${position.title}".`,
+          },
+          { status: 400 }
+        );
       }
       sanitizedChoices[position.id] = picked.map(name =>
         position.candidates.includes(name) ? name : sanitizeWriteIn(name)
       );
     } else {
       if (!isValidPick(picked)) {
-        res.status(400).json({
-          status: 'invalid_ballot',
-          message: `Missing or invalid choice for "${position.title}".`,
-        });
-        return;
+        return Response.json(
+          {
+            status: 'invalid_ballot',
+            message: `Missing or invalid choice for "${position.title}".`,
+          },
+          { status: 400 }
+        );
       }
       sanitizedChoices[position.id] = position.candidates.includes(picked)
         ? picked
@@ -139,9 +141,11 @@ module.exports = async (req, res) => {
     await recordVote(member, election.positions, sanitizedChoices, election.session);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ status: 'error', message: 'Could not record your vote. Please try again.' });
-    return;
+    return Response.json(
+      { status: 'error', message: 'Could not record your vote. Please try again.' },
+      { status: 500 }
+    );
   }
 
-  res.status(200).json({ status: 'success' });
-};
+  return Response.json({ status: 'success' });
+}

@@ -14,7 +14,9 @@
         "Robotics",
         "Video editing"
       ],
-      "allowMultiple": false
+      "allowMultiple": false,
+      "allowWriteIn": true,
+      "writeInLabel": "Other — write your own"
     }
   ]
 }

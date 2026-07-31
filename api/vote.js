@@ -13,6 +13,14 @@ const election = require('../election.config.json');
 // repeated scripted attempts.
 const LIMIT = { limit: 8, windowMs: 60 * 1000 };
 
+// Write-in answers are freeform, so cap their length and collapse
+// whitespace before anything touches the spreadsheet.
+const MAX_WRITE_IN_LEN = 60;
+
+function sanitizeWriteIn(value) {
+  return value.toString().replace(/\s+/g, ' ').trim().slice(0, MAX_WRITE_IN_LEN);
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
@@ -82,35 +90,42 @@ module.exports = async (req, res) => {
     return;
   }
 
-  // Validate every position is answered with allowed candidate(s).
+  // Validate every position is answered with an allowed candidate, or (if
+  // the position permits it) a short freeform write-in answer. Builds a
+  // sanitized copy of `choices` so the spreadsheet never sees raw,
+  // un-trimmed/un-capped user input.
+  const sanitizedChoices = {};
   for (const position of election.positions) {
     const picked = choices[position.id];
+    const allowWriteIn = !!position.allowWriteIn;
+
+    const isValidPick = name =>
+      typeof name === 'string' &&
+      (position.candidates.includes(name) ||
+        (allowWriteIn && sanitizeWriteIn(name).length > 0));
+
     if (position.allowMultiple) {
-      if (!Array.isArray(picked) || picked.length === 0) {
+      if (!Array.isArray(picked) || picked.length === 0 || !picked.every(isValidPick)) {
         res.status(400).json({
           status: 'invalid_ballot',
           message: `Missing or invalid choice for "${position.title}".`,
         });
         return;
       }
-      // every selected candidate must be a valid option
-      for (const name of picked) {
-        if (!position.candidates.includes(name)) {
-          res.status(400).json({
-            status: 'invalid_ballot',
-            message: `Invalid candidate selected for "${position.title}".`,
-          });
-          return;
-        }
-      }
+      sanitizedChoices[position.id] = picked.map(name =>
+        position.candidates.includes(name) ? name : sanitizeWriteIn(name)
+      );
     } else {
-      if (!picked || !position.candidates.includes(picked)) {
+      if (!isValidPick(picked)) {
         res.status(400).json({
           status: 'invalid_ballot',
           message: `Missing or invalid choice for "${position.title}".`,
         });
         return;
       }
+      sanitizedChoices[position.id] = position.candidates.includes(picked)
+        ? picked
+        : sanitizeWriteIn(picked);
     }
   }
 
@@ -121,7 +136,7 @@ module.exports = async (req, res) => {
     // "record the voter" step to sequence against a later failure since
     // it's all one write now.
     await ensureVotingTabs();
-    await recordVote(member, election.positions, choices, election.session);
+    await recordVote(member, election.positions, sanitizedChoices, election.session);
   } catch (err) {
     console.error(err);
     res.status(500).json({ status: 'error', message: 'Could not record your vote. Please try again.' });

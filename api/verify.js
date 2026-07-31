@@ -83,6 +83,9 @@ module.exports = async (req, res) => {
         id: p.id,
         title: p.title,
         candidates: p.candidates,
+        allowMultiple: !!p.allowMultiple,
+        allowWriteIn: !!p.allowWriteIn,
+        writeInLabel: p.writeInLabel || 'Other — write your own',
       })),
     },
   });

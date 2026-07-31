@@ -306,6 +306,8 @@
     container.innerHTML = '';
     const selections = {};
 
+    const WRITE_IN_KEY = '__write_in__';
+
     election.positions.forEach((position, idx) => {
       const wrap = document.createElement('div');
       wrap.className = 'position';
@@ -315,14 +317,76 @@
       eyebrow.textContent = `Position ${String(idx + 1).padStart(2, '0')} — ${position.title}`;
       wrap.appendChild(eyebrow);
 
-      const group = document.createElement('div');
       const isMulti = !!position.allowMultiple;
+
+      if (isMulti) {
+        const hint = document.createElement('p');
+        hint.className = 'position__hint';
+        hint.textContent = 'Tap in order of preference — your first tap is your 1st choice, second tap your 2nd, and so on.';
+        wrap.appendChild(hint);
+      }
+
+      const group = document.createElement('div');
       if (isMulti) {
         group.setAttribute('role', 'group');
         group.setAttribute('aria-label', position.title);
       } else {
         group.setAttribute('role', 'radiogroup');
         group.setAttribute('aria-label', position.title);
+      }
+
+      // Per-position state, kept separate from `selections` so write-in
+      // text can be edited freely without fighting the candidate-button
+      // toggle logic below; syncSelection() is the single place that
+      // reconciles both into `selections[position.id]`.
+      //
+      // For multi-select positions, `order` holds the keys (candidate
+      // names, or WRITE_IN_KEY) in the order they were tapped — that tap
+      // order *is* the preference ranking (1st tap = 1st preference).
+      const state = { picked: null, order: [], customText: '' };
+      const buttonsByKey = {};
+
+      function updateBadges() {
+        if (!isMulti) return;
+        Object.entries(buttonsByKey).forEach(([key, btn]) => {
+          const rank = state.order.indexOf(key);
+          const box = btn.querySelector('.candidate__box');
+          if (rank === -1) {
+            btn.setAttribute('aria-checked', 'false');
+            btn.classList.remove('candidate--ranked');
+            box.textContent = '[ ]';
+          } else {
+            btn.setAttribute('aria-checked', 'true');
+            btn.classList.add('candidate--ranked');
+            box.textContent = String(rank + 1);
+          }
+        });
+      }
+
+      function syncSelection() {
+        if (isMulti) {
+          const arr = state.order
+            .map(key => (key === WRITE_IN_KEY ? state.customText.trim() : key))
+            .filter(Boolean);
+          if (arr.length) selections[position.id] = arr;
+          else delete selections[position.id];
+        } else if (state.customOn) {
+          const custom = state.customText.trim();
+          if (custom) selections[position.id] = custom;
+          else delete selections[position.id];
+        } else if (state.picked) {
+          selections[position.id] = state.picked;
+        } else {
+          delete selections[position.id];
+        }
+      }
+
+      function toggleMulti(key) {
+        const i = state.order.indexOf(key);
+        if (i === -1) state.order.push(key);
+        else state.order.splice(i, 1);
+        updateBadges();
+        syncSelection();
       }
 
       position.candidates.forEach(name => {
@@ -333,34 +397,92 @@
         if (isMulti) btn.setAttribute('role', 'checkbox');
         else btn.setAttribute('role', 'radio');
         btn.innerHTML = `<span class="candidate__box">[ ]</span><span>${escapeHtml(name)}</span>`;
+        buttonsByKey[name] = btn;
         btn.addEventListener('click', () => {
           if (isMulti) {
-            const arr = selections[position.id] || [];
-            const i = arr.indexOf(name);
-            if (i === -1) {
-              arr.push(name);
-              btn.setAttribute('aria-checked', 'true');
-              btn.querySelector('.candidate__box').textContent = '[x]';
-            } else {
-              arr.splice(i, 1);
-              btn.setAttribute('aria-checked', 'false');
-              btn.querySelector('.candidate__box').textContent = '[ ]';
-            }
-            selections[position.id] = arr;
+            toggleMulti(name);
           } else {
-            selections[position.id] = name;
+            state.picked = name;
+            state.customOn = false;
             group.querySelectorAll('.candidate').forEach(c => {
               c.setAttribute('aria-checked', 'false');
               c.querySelector('.candidate__box').textContent = '[ ]';
             });
             btn.setAttribute('aria-checked', 'true');
             btn.querySelector('.candidate__box').textContent = '[x]';
+            setWriteInActive(false);
+            syncSelection();
           }
         });
         group.appendChild(btn);
       });
 
       wrap.appendChild(group);
+
+      // ---- write-in (freeform short-text) option ----
+      let writeInInput = null;
+      let setWriteInActive = () => {};
+      if (position.allowWriteIn) {
+        const otherBtn = document.createElement('button');
+        otherBtn.type = 'button';
+        otherBtn.className = 'candidate candidate--other';
+        otherBtn.setAttribute('aria-checked', 'false');
+        otherBtn.setAttribute('role', isMulti ? 'checkbox' : 'radio');
+        otherBtn.innerHTML = `<span class="candidate__box">[ ]</span><span>${escapeHtml(position.writeInLabel || 'Other — write your own')}</span>`;
+        buttonsByKey[WRITE_IN_KEY] = otherBtn;
+        group.appendChild(otherBtn);
+
+        writeInInput = document.createElement('input');
+        writeInInput.type = 'text';
+        writeInInput.className = 'write-in-input';
+        writeInInput.placeholder = 'Type your answer…';
+        writeInInput.maxLength = 60;
+        writeInInput.hidden = true;
+        writeInInput.setAttribute('aria-label', `${position.title} — write-in answer`);
+        wrap.appendChild(writeInInput);
+
+        const showInput = on => {
+          writeInInput.hidden = !on;
+          if (on) writeInInput.focus();
+          else {
+            state.customText = '';
+            writeInInput.value = '';
+          }
+        };
+
+        setWriteInActive = on => {
+          state.customOn = on;
+          otherBtn.setAttribute('aria-checked', String(on));
+          otherBtn.querySelector('.candidate__box').textContent = on ? '[x]' : '[ ]';
+          showInput(on);
+        };
+
+        otherBtn.addEventListener('click', () => {
+          if (isMulti) {
+            const wasOn = state.order.includes(WRITE_IN_KEY);
+            toggleMulti(WRITE_IN_KEY);
+            showInput(!wasOn);
+          } else {
+            if (state.customOn) {
+              setWriteInActive(false);
+            } else {
+              state.picked = null;
+              group.querySelectorAll('.candidate:not(.candidate--other)').forEach(c => {
+                c.setAttribute('aria-checked', 'false');
+                c.querySelector('.candidate__box').textContent = '[ ]';
+              });
+              setWriteInActive(true);
+            }
+            syncSelection();
+          }
+        });
+
+        writeInInput.addEventListener('input', () => {
+          state.customText = writeInInput.value;
+          syncSelection();
+        });
+      }
+
       container.appendChild(wrap);
     });
 

@@ -360,6 +360,13 @@ body.has-custom-cursor .candidate {
   margin-bottom: 8px;
 }
 
+.position__hint {
+  margin: -2px 0 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.45;
+}
+
 .candidate {
   display: flex;
   align-items: center;
@@ -402,6 +409,20 @@ body.has-custom-cursor .candidate {
   transform: scale(1.15);
 }
 
+.candidate--ranked .candidate__box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 2px;
+  border-radius: 50%;
+  background: var(--pink);
+  color: #100c1a;
+  font-size: 11px;
+  transform: none;
+}
+
 @keyframes candidate-select {
   0%   { transform: scale(1); }
   40%  { transform: scale(1.015); }
@@ -411,6 +432,34 @@ body.has-custom-cursor .candidate {
 .candidate:focus-visible {
   outline: 2px solid var(--purple-soft);
   outline-offset: 2px;
+}
+
+.candidate--other {
+  border-style: dashed;
+}
+
+.write-in-input {
+  display: block;
+  width: 100%;
+  margin: -2px 0 6px;
+  padding: 11px 12px;
+  background: #0e0d18;
+  border: 1px solid var(--purple-soft);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 14px;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.write-in-input::placeholder {
+  color: var(--text-faint);
+}
+
+.write-in-input:focus {
+  outline: none;
+  border-color: var(--pink);
+  box-shadow: 0 0 0 3px rgba(255, 36, 113, .12);
 }
 
 .submit-btn {

@@ -54,8 +54,8 @@ export async function GET(request) {
   let voted = false;
   try {
     // hasVoted checks the "Main" sheet's Admission number column (see
-    // lib/sheets.js), so it needs member.admissionNumber, not the raw ?id=
-    // (which may have been a registration number or email instead).
+    // lib/sheets.js), so it uses member.admissionNumber from the verified
+    // member record instead of trusting the raw ?id= input.
     if (member.admissionNumber) {
       voted = await hasVoted(member.admissionNumber);
     }

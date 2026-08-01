@@ -1,0 +1,16 @@
+title: Innovation Club Elections
+session: Session 2026
+open: true
+positions:
+  - id: domain
+    title: Select your domain
+    candidates:
+      - 3D Design
+      - App development
+      - Innovation
+      - Programming
+      - Robotics
+      - Video editing
+    allowMultiple: false
+    allowWriteIn: true
+    writeInLabel: Other - write your own

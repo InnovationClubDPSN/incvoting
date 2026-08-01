@@ -7,7 +7,7 @@
 
 import { findMember, hasVoted } from '../../../lib/sheets';
 import { rateLimited } from '../../../lib/rateLimit';
-import election from '../../../election.config.json';
+import { getElectionConfig } from '../../../lib/electionConfig';
 
 // Generous enough for a member re-checking their link a few times, tight
 // enough to blunt someone scripting through the members list guessing IDs.
@@ -20,6 +20,17 @@ export const dynamic = 'force-dynamic';
 export async function GET(request) {
   const blocked = rateLimited(request, 'verify', LIMIT);
   if (blocked) return blocked;
+
+  let election;
+  try {
+    election = await getElectionConfig();
+  } catch (err) {
+    console.error(err);
+    return Response.json(
+      { status: 'error', message: 'Election configuration is invalid or unavailable.' },
+      { status: 500 }
+    );
+  }
 
   const { searchParams } = new URL(request.url);
   const id = (searchParams.get('id') || '').toString().trim();

@@ -6,7 +6,7 @@
 
 import { findMember, hasVoted, recordVote, ensureVotingTabs } from '../../../lib/sheets';
 import { rateLimited } from '../../../lib/rateLimit';
-import election from '../../../election.config.json';
+import { getElectionConfig } from '../../../lib/electionConfig';
 
 // A real voter submits successfully once; this only needs to cover a
 // handful of retries after a network blip or validation error, not
@@ -26,6 +26,17 @@ export const dynamic = 'force-dynamic';
 export async function POST(request) {
   const blocked = rateLimited(request, 'vote', LIMIT);
   if (blocked) return blocked;
+
+  let election;
+  try {
+    election = await getElectionConfig();
+  } catch (err) {
+    console.error(err);
+    return Response.json(
+      { status: 'error', message: 'Election configuration is invalid or unavailable.' },
+      { status: 500 }
+    );
+  }
 
   if (!election.open) {
     return Response.json({ status: 'closed' }, { status: 403 });

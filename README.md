@@ -23,9 +23,8 @@ restructured as a Next.js project.
 - **`404.html` → `app/not-found.js`**, Next's built-in not-found page.
 - **`style.css` → `app/globals.css`**, imported once in `app/layout.js`.
   No changes to the CSS itself.
-- **`election.config.json`** stays at the project root and is imported
-  directly (`import election from '../../../election.config.json'`) by both
-  route handlers, same as before.
+- **`election.config.yaml`** stays at the project root and is loaded by
+  `lib/electionConfig.js` for both route handlers.
 
 ## Local structure
 
@@ -47,7 +46,7 @@ app/
 lib/
   sheets.js              Google Sheets access (service account) — unchanged
   rateLimit.js            in-memory per-IP rate limiting — adapted for Route Handlers
-election.config.json
+election.config.yaml
 public/logo.png
 ```
 
@@ -63,7 +62,7 @@ spreadsheet-sharing steps. Then:
    - `GOOGLE_SHEET_ID`
 3. `npm run dev` for local dev, or push to a repo and import into Vercel
    (Vercel auto-detects Next.js — no config needed) for deployment.
-4. Edit `election.config.json` to configure the ballot, same as before.
+4. Edit `election.config.yaml` to configure the ballot, same as before.
 
 ## Security notes
 

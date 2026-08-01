@@ -2,3 +2,5 @@
 gsajson.*
 .gitignore
 .env.local
+node_modules
+.next

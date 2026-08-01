@@ -162,7 +162,7 @@ function VoteApp() {
               <h2 className="state__title">This link is missing your voter ID</h2>
               <p className="state__body">
                 Open the personalised voting link that was sent to your school email — it should end with{' '}
-                <code>?id=</code> followed by your registration number. A generic link like this one can&apos;t
+                <code>?id=</code> followed by your admission number. A generic link like this one can&apos;t
                 identify you.
               </p>
             </div>
@@ -182,7 +182,7 @@ function VoteApp() {
               <h2 className="state__title">We couldn&apos;t match your ID to a member</h2>
               <p className="state__body">
                 Your ID wasn&apos;t found on the members list. Double-check the link, or contact an
-                Innovation Club admin to confirm your registration.
+                Innovation Club admin to confirm your admission number.
               </p>
             </div>
           )}

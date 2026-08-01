@@ -42,7 +42,7 @@ app/
     Ballot.js                form: validation + POST /api/vote
     Position.js               one ballot position (radio/multi/write-in)
   api/
-    verify/route.js      GET /api/verify?id=...
+    verify/route.js      GET /api/verify?id=<admission_number>
     vote/route.js         POST /api/vote
 lib/
   sheets.js              Google Sheets access (service account) — unchanged

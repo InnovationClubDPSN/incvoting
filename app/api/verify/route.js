@@ -1,4 +1,4 @@
-// GET /api/verify?id=<registration number | admission number | email>
+// GET /api/verify?id=<admission number>
 //
 // This is the endpoint behind the "URL data injection": the voting page
 // reads ?id= from its own URL and calls this endpoint to pull the

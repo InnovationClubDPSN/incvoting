@@ -4,3 +4,4 @@ gsajson.*
 .env.local
 node_modules
 .next
+.idea

@@ -5,3 +5,4 @@ gsajson.*
 node_modules
 .next
 .idea
+__pycache__
